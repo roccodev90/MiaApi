@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="MiaApi.csproj" />
+  <Project Path="MiaApi.Tests/MiaApi.Tests.csproj" />
+</Solution>

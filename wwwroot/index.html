@@ -1,0 +1,177 @@
+﻿<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <title>MiaApi - Prodotti</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        input {
+            padding: 8px;
+            margin: 4px 0;
+            width: 200px;
+        }
+
+        button {
+            padding: 8px 16px;
+            cursor: pointer;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            border: 1px solid #ccc;
+            padding: 8px;
+            text-align: left;
+        }
+
+        th {
+            background: #f0f0f0;
+        }
+
+        .error {
+            color: red;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <h1>Lista Spesa</h1>
+
+    <!-- Sezione login -->
+    <div id="login-section">
+        <h2>Login</h2>
+        <input id="username" placeholder="Username" value="admin"><br>
+        <input id="password" type="password" placeholder="Password" value="admin123"><br>
+        <button onclick="login()">Accedi</button>
+        <p id="login-error" class="error"></p>
+    </div>
+
+    <!-- Sezione prodotti (nascosta finché non fai login) -->
+    <div id="prodotti-section" class="hidden">
+        <p>Benvenuto, <strong id="user-display"></strong>!</p>
+        <button onclick="caricaProdotti()">Aggiorna lista</button>
+        <h3>Aggiungi prodotto</h3>
+        <input id="nome-prodotto" placeholder="Nome"><br>
+        <input id="quantita-prodotto" type="number" placeholder="Quantità" value="1"><br>
+        <input id="categoria-id" type="number" placeholder="Id categoria" value="1"><br>
+        <button onclick="aggiungiProdotto()">Aggiungi</button>
+        <button onclick="logout()">Esci</button>
+        <table>
+            <thead>
+                <tr>
+                    <th>Id</th>
+                    <th>Nome</th>
+                    <th>Quantità</th>
+                    <th>Categoria</th>
+                </tr>
+            </thead>
+            <tbody id="tabella-prodotti"></tbody>
+        </table>
+    </div>
+
+    <script>let token = localStorage.getItem("token") || "";
+
+        // All'avvio: se c'è già un token, mostra i prodotti
+        if (token) {
+            mostraProdotti();
+        }
+
+        async function login() {
+            const username = document.getElementById("username").value;
+            const password = document.getElementById("password").value;
+
+            const response = await fetch("/api/auth/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username, password })
+            });
+
+            if (!response.ok) {
+                document.getElementById("login-error").textContent = "Login fallito";
+                return;
+            }
+
+            const data = await response.json();
+            token = data.token;
+            localStorage.setItem("token", token);
+            mostraProdotti(data.username);
+        }
+
+        function mostraProdotti(username) {
+            document.getElementById("login-section").classList.add("hidden");
+            document.getElementById("prodotti-section").classList.remove("hidden");
+            if (username) {
+                document.getElementById("user-display").textContent = username;
+            }
+            caricaProdotti();
+        }
+
+        async function caricaProdotti() {
+            const response = await fetch("/api/prodotti?page=1&pageSize=50", {
+                headers: { "Authorization": "Bearer " + token }
+            });
+
+            if (!response.ok) {
+                logout();
+                return;
+            }
+
+            const data = await response.json();
+            const tbody = document.getElementById("tabella-prodotti");
+            tbody.innerHTML = "";
+
+            for (const p of data.items) {
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${p.id}</td>
+                        <td>${p.nome}</td>
+                        <td>${p.quantita}</td>
+                        <td>${p.categoriaNome}</td>
+                    </tr>`;
+            }
+        }
+
+        async function aggiungiProdotto() {
+            const response = await fetch("/api/prodotti", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + token
+                },
+                body: JSON.stringify({
+                    nome: document.getElementById("nome-prodotto").value,
+                    quantita: parseInt(document.getElementById("quantita-prodotto").value),
+                    categoriaId: parseInt(document.getElementById("categoria-id").value)
+                })
+            });
+
+            if (response.ok) {
+                caricaProdotti();
+                document.getElementById("nome-prodotto").value = "";
+            } else {
+                alert("Errore nella creazione");
+            }
+        }
+
+        function logout() {
+            token = "";
+            localStorage.removeItem("token");
+            document.getElementById("login-section").classList.remove("hidden");
+            document.getElementById("prodotti-section").classList.add("hidden");
+            document.getElementById("login-error").textContent = "";
+        }</script>
+</body>
+</html>
